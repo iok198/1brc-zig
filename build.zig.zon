@@ -1,0 +1,7 @@
+.{
+    .name = ._1brc_zig,
+    .version = "0.0.1",
+    .minimum_zig_version = "0.17.1",
+    .paths = .{""},
+    .fingerprint = 0x2b35e3162cf94793,
+}

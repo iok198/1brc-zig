@@ -1,0 +1,1 @@
+./zig-out/bin/1brc ../1brc/measurements.txt  63.46s user 7.51s system 99% cpu 1:11.62 total
