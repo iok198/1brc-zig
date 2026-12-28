@@ -46,19 +46,29 @@ pub fn main(init: std.process.Init) !void {
     }
 
     std.mem.sort(SortedEntry, sorted.items, {}, sortEntries);
+    var stdout_buffer: [1024]u8 = undefined;
+    var stdout = std.Io.File.stdout();
+    defer stdout.close(io);
+    var writer = stdout.writer(io, &stdout_buffer);
 
-    for (sorted.items) |entry| {
+    try writer.interface.print("{{", .{});
+    for (sorted.items, 0..) |entry, i| {
         const key = entry.@"0".*;
         const stats = entry.@"1";
         const denominator: f64 = @floatFromInt(stats.count);
         const avg: f64 = stats.total / denominator;
-        std.debug.print("{s};{d};{d};{d}\n", .{
+        if (i != 0) {
+            try writer.interface.print(", ", .{});
+        }
+        try writer.interface.print("{s}={d:.1}/{d:.1}/{d:.1}", .{
             key,
             stats.min,
             avg,
             stats.max,
         });
     }
+    try writer.interface.print("}}\n", .{});
+    try writer.flush();
 }
 
 fn sortEntries(_: void, left: SortedEntry, right: SortedEntry) bool {

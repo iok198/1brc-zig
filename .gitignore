@@ -4,3 +4,4 @@ test.txt
 perf*
 flamegraph.html
 measurements.txt
+test_output.txt
