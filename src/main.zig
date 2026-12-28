@@ -15,15 +15,26 @@ pub fn main(init: std.process.Init) !void {
     const measurements = args_iter.next().?;
     const file = try std.Io.Dir.cwd().openFile(io, measurements, .{ .mode = .read_only });
     defer file.close(io);
-    var entries: std.StringHashMap(LocationInfo) = .init(alloc);
-    var buffer: [1 << 14]u8 = undefined;
-    var reader = file.reader(io, &buffer);
+    const file_len = try file.length(io);
+    var mmap = try file.createMemoryMap(io, .{
+        .len = file_len,
+        .protection = .{
+            .read = true,
+            .write = false,
+            .execute = false,
+        },
+    });
+    defer mmap.destroy(io);
+    try mmap.read(io);
 
-    while (try reader.interface.takeDelimiter('\n')) |line| {
+    var entries: std.StringHashMap(LocationInfo) = .init(alloc);
+    var reader = std.Io.Reader.fixed(mmap.memory);
+
+    while (try reader.takeDelimiter('\n')) |line| {
         const place_name, const temp_str = std.mem.cutScalar(u8, line, ';').?;
         const temp = parseFloat(temp_str);
         const entry = entries.getPtr(place_name) orelse {
-            try entries.put(try alloc.dupe(u8, place_name), .{
+            try entries.put(place_name, .{
                 .max = temp,
                 .min = temp,
                 .total = temp,
