@@ -1,0 +1,7 @@
+./zig-out/bin/1brc ../1brc/measurements.txt  63.46s user 7.51s system 99% cpu 1:11.62 total
+./zig-out/bin/1brc ../1brc/measurements.txt  63.35s user 7.56s system 98% cpu 1:11.64 total
+./zig-out/bin/1brc ../1brc/measurements.txt  64.63s user 7.51s system 98% cpu 1:13.02 total
+---
+zig build run --release=fast -- ../1brc/measurements.txt  58.71s user 2.78s system 97% cpu 1:03.39 total
+zig build run --release=fast -- ../1brc/measurements.txt  59.16s user 2.82s system 97% cpu 1:03.75 total
+zig build run --release=fast -- ../1brc/measurements.txt  60.22s user 2.85s system 96% cpu 1:05.19 total

@@ -3,7 +3,7 @@ const LocationInfo = struct {
     min: f64,
     max: f64,
     total: f64,
-    count: f64,
+    count: usize,
 };
 const SortedEntry = struct { *[]const u8, *LocationInfo };
 
@@ -13,17 +13,15 @@ pub fn main(init: std.process.Init) !void {
     var args_iter = init.minimal.args.iterate();
     _ = args_iter.next();
     const measurements = args_iter.next().?;
-    const file = try std.Io.Dir.cwd().openFile(io, measurements, .{});
+    const file = try std.Io.Dir.cwd().openFile(io, measurements, .{ .mode = .read_only });
     defer file.close(io);
     var entries: std.StringHashMap(LocationInfo) = .init(alloc);
-    var buffer: [1024]u8 = undefined;
+    var buffer: [1 << 14]u8 = undefined;
     var reader = file.reader(io, &buffer);
 
-    while (true) {
-        const line = try reader.interface.takeDelimiter('\n') orelse break;
-        var split_iter = std.mem.splitScalar(u8, line, ';');
-        const place_name = split_iter.next().?;
-        const temp = try std.fmt.parseFloat(f64, split_iter.next().?);
+    while (try reader.interface.takeDelimiter('\n')) |line| {
+        const place_name, const temp_str = std.mem.cutScalar(u8, line, ';').?;
+        const temp = try std.fmt.parseFloat(f64, temp_str);
         const entry = entries.getPtr(place_name) orelse {
             try entries.put(try alloc.dupe(u8, place_name), .{
                 .max = temp,
@@ -52,10 +50,12 @@ pub fn main(init: std.process.Init) !void {
     for (sorted.items) |entry| {
         const key = entry.@"0".*;
         const stats = entry.@"1";
+        const denominator: f64 = @floatFromInt(stats.count);
+        const avg: f64 = stats.total / denominator;
         std.debug.print("{s};{d};{d};{d}\n", .{
             key,
             stats.min,
-            stats.total / stats.count,
+            avg,
             stats.max,
         });
     }

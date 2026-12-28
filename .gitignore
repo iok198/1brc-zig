@@ -1,3 +1,6 @@
 .zig-cache
 zig-out
 test.txt
+perf*
+flamegraph.html
+measurements.txt
