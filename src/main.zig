@@ -21,7 +21,7 @@ pub fn main(init: std.process.Init) !void {
 
     while (try reader.interface.takeDelimiter('\n')) |line| {
         const place_name, const temp_str = std.mem.cutScalar(u8, line, ';').?;
-        const temp = try std.fmt.parseFloat(f64, temp_str);
+        const temp = parseFloat(temp_str);
         const entry = entries.getPtr(place_name) orelse {
             try entries.put(try alloc.dupe(u8, place_name), .{
                 .max = temp,
@@ -63,4 +63,36 @@ pub fn main(init: std.process.Init) !void {
 
 fn sortEntries(_: void, left: SortedEntry, right: SortedEntry) bool {
     return std.mem.order(u8, left.@"0".*, right.@"0".*) == .lt;
+}
+
+fn parseFloat(str: []const u8) f64 {
+    var result: f64 = 0;
+    var i: usize = 0;
+    const sign: f64 = blk: {
+        if (str[0] == '-') {
+            i += 1;
+            break :blk -1;
+        } else {
+            break :blk 1;
+        }
+    };
+
+    while (i < str.len and str[i] != '.') : (i += 1) {
+        result = (result * 10) + (str[i] - '0');
+    }
+
+    i += 1;
+
+    while (i < str.len) : (i += 1) {
+        result = ((result * 10) + (str[i] - '0')) / 10;
+    }
+
+    return result * sign;
+}
+
+test parseFloat {
+    try std.testing.expectEqual(1.0, parseFloat("1.0"));
+    try std.testing.expectEqual(23.0, parseFloat("23.0"));
+    try std.testing.expectEqual(5.3, parseFloat("5.3"));
+    try std.testing.expectEqual(-5.3, parseFloat("-5.3"));
 }
