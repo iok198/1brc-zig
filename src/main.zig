@@ -99,28 +99,21 @@ fn sortEntries(_: void, left: SortedEntry, right: SortedEntry) bool {
 }
 
 fn parseFloat(str: []const u8) f64 {
-    var result: f64 = 0;
-    var i: usize = 0;
-    const sign: f64 = blk: {
-        if (str[0] == '-') {
-            i += 1;
-            break :blk -1;
-        } else {
-            break :blk 1;
-        }
+    const digits: @Vector(3, f64), const sign: f64 = blk: switch (str.len) {
+        3 => .{ .{ '0', str[0], str[2] }, 1 },
+        4 => {
+            if (str[0] == '-') {
+                break :blk .{ .{ '0', str[1], str[3] }, -1 };
+            } else {
+                break :blk .{ .{ str[0], str[1], str[3] }, 1 };
+            }
+        },
+        5 => .{ .{ str[1], str[2], str[4] }, -1 },
+        else => unreachable,
     };
-
-    while (i < str.len and str[i] != '.') : (i += 1) {
-        result = (result * 10) + (str[i] - '0');
-    }
-
-    i += 1;
-
-    while (i < str.len) : (i += 1) {
-        result = ((result * 10) + (str[i] - '0')) / 10;
-    }
-
-    return result * sign;
+    const places: @Vector(3, f64) = .{ 10, 1, 0.1 };
+    const filter: @Vector(3, f64) = @splat('0');
+    return @reduce(.Add, (digits - filter) * places) * sign;
 }
 
 test parseFloat {
@@ -128,4 +121,5 @@ test parseFloat {
     try std.testing.expectEqual(23.0, parseFloat("23.0"));
     try std.testing.expectEqual(5.3, parseFloat("5.3"));
     try std.testing.expectEqual(-5.3, parseFloat("-5.3"));
+    try std.testing.expectEqual(-23.0, parseFloat("-23.0"));
 }

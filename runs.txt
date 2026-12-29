@@ -17,3 +17,7 @@ zig build run --release=fast -- ../1brc/measurements.txt  45.34s user 0.83s syst
 zig build run --release=fast -- ../1brc/measurements.txt  42.80s user 1.04s system 99% cpu 44.047 total
 zig build run --release=fast -- ../1brc/measurements.txt  43.24s user 1.01s system 99% cpu 44.452 total
 zig build run --release=fast -- ../1brc/measurements.txt  43.45s user 1.00s system 99% cpu 44.721 total
+---
+zig build run --release=fast -- ../1brc/measurements.txt  40.63s user 1.05s system 99% cpu 41.892 total
+zig build run --release=fast -- ../1brc/measurements.txt  40.64s user 1.05s system 99% cpu 41.929 total
+zig build run --release=fast -- ../1brc/measurements.txt  40.54s user 1.05s system 99% cpu 41.837 total
