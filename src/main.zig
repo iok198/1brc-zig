@@ -6,6 +6,17 @@ const LocationInfo = struct {
     count: usize,
 };
 const SortedEntry = struct { *[]const u8, *LocationInfo };
+const Context = struct {
+    pub fn eql(_: @This(), left: []const u8, right: []const u8) bool {
+        return std.mem.eql(u8, left, right);
+    }
+
+    pub fn hash(_: @This(), str: []const u8) u64 {
+        const hash_fn = std.hash.Wyhash.hash;
+        return hash_fn(0, str);
+    }
+};
+const HashMap = std.HashMap([]const u8, LocationInfo, Context, 80.0);
 
 pub fn main(init: std.process.Init) !void {
     const alloc = init.arena.allocator();
@@ -25,9 +36,7 @@ pub fn main(init: std.process.Init) !void {
         },
     });
     defer mmap.destroy(io);
-    try mmap.read(io);
-
-    var entries: std.StringHashMap(LocationInfo) = .init(alloc);
+    var entries: HashMap = .init(alloc);
     var reader = std.Io.Reader.fixed(mmap.memory);
 
     while (try reader.takeDelimiter('\n')) |line| {
