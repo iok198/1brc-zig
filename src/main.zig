@@ -37,11 +37,14 @@ pub fn main(init: std.process.Init) !void {
     });
     defer mmap.destroy(io);
     var entries: HashMap = .init(alloc);
-    var reader = std.Io.Reader.fixed(mmap.memory);
+    var line: []const u8 = mmap.memory;
 
-    while (try reader.takeDelimiter('\n')) |line| {
-        const place_name, const temp_str = std.mem.cutScalar(u8, line, ';').?;
+    while (true) {
+        const place_name, const temp_rest = std.mem.cutScalar(u8, line, ';') orelse break;
+        const temp_str, const rest = std.mem.cutScalar(u8, temp_rest, '\n') orelse break;
         const temp = parseFloat(temp_str);
+        line = rest;
+
         const entry = entries.getPtr(place_name) orelse {
             try entries.put(place_name, .{
                 .max = temp,
