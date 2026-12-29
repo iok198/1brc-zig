@@ -39,12 +39,15 @@ pub fn main(init: std.process.Init) !void {
     var entries: HashMap = .init(alloc);
     var line: []const u8 = mmap.memory;
 
-    while (true) {
-        const place_name, const temp_rest = std.mem.cutScalar(u8, line, ';') orelse break;
-        const temp_str, const rest = std.mem.cutScalar(u8, temp_rest, '\n') orelse break;
+    var index: usize = 0;
+    while (index < line.len) {
+        const semicolon = std.mem.findScalarPos(u8, line, index, ';') orelse break;
+        const newline = std.mem.findScalarPos(u8, line, semicolon, '\n') orelse break;
+        const place_name = line[index..semicolon];
+        const temp_str = line[semicolon + 1 .. newline];
         const temp = parseFloat(temp_str);
-        line = rest;
 
+        index = newline + 1;
         const entry = entries.getPtr(place_name) orelse {
             try entries.put(place_name, .{
                 .max = temp,
