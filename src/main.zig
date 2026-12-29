@@ -37,6 +37,7 @@ pub fn main(init: std.process.Init) !void {
     });
     defer mmap.destroy(io);
     var entries: HashMap = .init(alloc);
+    try entries.ensureTotalCapacity(10000);
     var line: []const u8 = mmap.memory;
 
     var index: usize = 0;
@@ -44,8 +45,7 @@ pub fn main(init: std.process.Init) !void {
         const semicolon = std.mem.findScalarPos(u8, line, index, ';') orelse break;
         const newline = std.mem.findScalarPos(u8, line, semicolon, '\n') orelse break;
         const place_name = line[index..semicolon];
-        const temp_str = line[semicolon + 1 .. newline];
-        const temp = parseFloat(temp_str);
+        const temp = parseFloat(line[semicolon + 1 .. newline]);
 
         index = newline + 1;
         const entry = entries.getPtr(place_name) orelse {
