@@ -36,32 +36,46 @@ pub fn main(init: std.process.Init) !void {
         },
     });
     defer mmap.destroy(io);
-    var entries: HashMap = .init(alloc);
-    try entries.ensureTotalCapacity(10000);
     var line: []const u8 = mmap.memory;
 
-    var index: usize = 0;
-    while (index < line.len) {
-        const semicolon = std.mem.findScalarPos(u8, line, index, ';') orelse break;
-        const newline = std.mem.findScalarPos(u8, line, semicolon, '\n') orelse break;
-        const place_name = line[index..semicolon];
-        const temp = parseFloat(line[semicolon + 1 .. newline]);
+    const thread_count = try std.Thread.getCpuCount();
+    var temperatures = try alloc.alloc(HashMap, thread_count);
+    var group = try alloc.alloc(std.Thread, thread_count);
+    var begin: usize = 0;
+    const chunk_size = line.len / thread_count;
+    for (0..thread_count) |i| {
+        const chunk_len = std.mem.findScalarLast(u8, line[begin .. chunk_size * (i + 1)], '\n').?;
+        temperatures[i] = .init(alloc);
+        try temperatures[i].ensureTotalCapacity(10000);
+        const thread = try std.Thread.spawn(.{ .allocator = alloc }, calculateChunk, .{ line[begin..][0..chunk_len], &temperatures[i] });
+        group[i] = thread;
+        begin += chunk_len + 1;
+    }
+    for (group) |thread| {
+        thread.join();
+    }
 
-        index = newline + 1;
-        const entry = entries.getPtr(place_name) orelse {
-            try entries.put(place_name, .{
-                .max = temp,
-                .min = temp,
-                .total = temp,
-                .count = 1,
-            });
-            continue;
-        };
+    var entries: HashMap = .init(alloc);
+    try entries.ensureTotalCapacity(10000);
 
-        entry.count += 1;
-        entry.total += temp;
-        entry.max = @max(entry.max, temp);
-        entry.min = @min(entry.min, temp);
+    for (temperatures) |temp| {
+        var iter = temp.iterator();
+        blk: while (iter.next()) |entry| {
+            const e = entries.getPtr(entry.key_ptr.*) orelse {
+                try entries.put(entry.key_ptr.*, .{
+                    .max = entry.value_ptr.max,
+                    .min = entry.value_ptr.min,
+                    .total = entry.value_ptr.total,
+                    .count = entry.value_ptr.count,
+                });
+                continue :blk;
+            };
+
+            e.max = @max(e.max, entry.value_ptr.max);
+            e.min = @min(e.min, entry.value_ptr.min);
+            e.total += entry.value_ptr.total;
+            e.count += entry.value_ptr.count;
+        }
     }
 
     var sorted: std.ArrayList(SortedEntry) = try .initCapacity(alloc, entries.count());
@@ -95,6 +109,32 @@ pub fn main(init: std.process.Init) !void {
     }
     try writer.interface.print("}}\n", .{});
     try writer.flush();
+}
+
+fn calculateChunk(line: []const u8, entries: *HashMap) std.Io.Cancelable!void {
+    var at: usize = 0;
+    while (at < line.len) {
+        const semicolon = std.mem.findScalarPos(u8, line, at, ';') orelse break;
+        const newline = std.mem.findScalarPos(u8, line, semicolon, '\n') orelse break;
+        const place_name = line[at..semicolon];
+        const temp = parseFloat(line[semicolon + 1 .. newline]);
+
+        at = newline + 1;
+        const entry = entries.getPtr(place_name) orelse {
+            entries.put(place_name, .{
+                .max = temp,
+                .min = temp,
+                .total = temp,
+                .count = 1,
+            }) catch return error.Canceled;
+            continue;
+        };
+
+        entry.count += 1;
+        entry.total += temp;
+        entry.max = @max(entry.max, temp);
+        entry.min = @min(entry.min, temp);
+    }
 }
 
 fn sortEntries(_: void, left: SortedEntry, right: SortedEntry) bool {
