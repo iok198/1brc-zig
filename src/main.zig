@@ -1,4 +1,5 @@
 const std = @import("std");
+const Io = std.Io;
 const LocationInfo = struct {
     min: f64,
     max: f64,
@@ -20,11 +21,13 @@ const HashMap = std.HashMap([]const u8, LocationInfo, Context, 80.0);
 
 pub fn main(init: std.process.Init) !void {
     const alloc = init.arena.allocator();
-    const io = init.io;
+    var threaded_io = Io.Threaded.init(alloc, .{});
+    defer threaded_io.deinit();
+    const io = threaded_io.io();
     var args_iter = init.minimal.args.iterate();
     _ = args_iter.next();
     const measurements = args_iter.next().?;
-    const file = try std.Io.Dir.cwd().openFile(io, measurements, .{ .mode = .read_only });
+    const file = try Io.Dir.cwd().openFile(io, measurements, .{ .mode = .read_only });
     defer file.close(io);
     const file_len = try file.length(io);
     var mmap = try file.createMemoryMap(io, .{
@@ -40,20 +43,17 @@ pub fn main(init: std.process.Init) !void {
 
     const thread_count = try std.Thread.getCpuCount();
     var temperatures = try alloc.alloc(HashMap, thread_count);
-    var group = try alloc.alloc(std.Thread, thread_count);
+    var group = Io.Group.init;
     var begin: usize = 0;
     const chunk_size = line.len / thread_count;
     for (0..thread_count) |i| {
         const chunk_len = std.mem.findScalarLast(u8, line[begin .. chunk_size * (i + 1)], '\n').?;
         temperatures[i] = .init(alloc);
         try temperatures[i].ensureTotalCapacity(10000);
-        const thread = try std.Thread.spawn(.{ .allocator = alloc }, calculateChunk, .{ line[begin..][0..chunk_len], &temperatures[i] });
-        group[i] = thread;
+        try group.concurrent(io, calculateChunk, .{ line[begin..][0..chunk_len], &temperatures[i] });
         begin += chunk_len + 1;
     }
-    for (group) |thread| {
-        thread.join();
-    }
+    try group.await(io);
 
     var entries: HashMap = .init(alloc);
     try entries.ensureTotalCapacity(10000);
@@ -87,7 +87,7 @@ pub fn main(init: std.process.Init) !void {
 
     std.mem.sort(SortedEntry, sorted.items, {}, sortEntries);
     var stdout_buffer: [1024]u8 = undefined;
-    var stdout = std.Io.File.stdout();
+    var stdout = Io.File.stdout();
     defer stdout.close(io);
     var writer = stdout.writer(io, &stdout_buffer);
 
@@ -111,7 +111,7 @@ pub fn main(init: std.process.Init) !void {
     try writer.flush();
 }
 
-fn calculateChunk(line: []const u8, entries: *HashMap) std.Io.Cancelable!void {
+fn calculateChunk(line: []const u8, entries: *HashMap) Io.Cancelable!void {
     var at: usize = 0;
     while (at < line.len) {
         const semicolon = std.mem.findScalarPos(u8, line, at, ';') orelse break;
