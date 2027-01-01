@@ -6,7 +6,7 @@ const LocationInfo = struct {
     total: f64,
     count: usize,
 };
-const SortedEntry = struct { *[]const u8, *LocationInfo };
+const Entry = struct { []const u8, LocationInfo };
 const Context = struct {
     pub fn eql(_: @This(), left: []const u8, right: []const u8) bool {
         return std.mem.eql(u8, left, right);
@@ -78,14 +78,14 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    var sorted: std.ArrayList(SortedEntry) = try .initCapacity(alloc, entries.count());
+    var sorted: std.ArrayList(Entry) = try .initCapacity(alloc, entries.count());
     var entries_iter = entries.iterator();
 
     while (entries_iter.next()) |entry| {
-        try sorted.append(alloc, .{ entry.key_ptr, entry.value_ptr });
+        try sorted.append(alloc, .{ entry.key_ptr.*, entry.value_ptr.* });
     }
 
-    std.mem.sort(SortedEntry, sorted.items, {}, sortEntries);
+    std.mem.sort(Entry, sorted.items, {}, sortEntries);
     var stdout_buffer: [1024]u8 = undefined;
     var stdout = Io.File.stdout();
     defer stdout.close(io);
@@ -93,8 +93,7 @@ pub fn main(init: std.process.Init) !void {
 
     try writer.interface.print("{{", .{});
     for (sorted.items, 0..) |entry, i| {
-        const key = entry.@"0".*;
-        const stats = entry.@"1";
+        const key, const stats = entry;
         const denominator: f64 = @floatFromInt(stats.count);
         const avg: f64 = stats.total / denominator;
         if (i != 0) {
@@ -137,8 +136,8 @@ fn calculateChunk(line: []const u8, entries: *HashMap) Io.Cancelable!void {
     }
 }
 
-fn sortEntries(_: void, left: SortedEntry, right: SortedEntry) bool {
-    return std.mem.order(u8, left.@"0".*, right.@"0".*) == .lt;
+fn sortEntries(_: void, left: Entry, right: Entry) bool {
+    return std.mem.order(u8, left.@"0", right.@"0") == .lt;
 }
 
 fn parseFloat(str: []const u8) f64 {
