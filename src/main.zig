@@ -8,16 +8,16 @@ const LocationInfo = struct {
 };
 const Entry = struct { []const u8, LocationInfo };
 const Context = struct {
-    pub fn eql(_: @This(), left: []const u8, right: []const u8) bool {
-        return std.mem.eql(u8, left, right);
+    pub fn eql(_: @This(), left: Key, right: Key) bool {
+        return std.mem.eql(u8, left.loc_name, right.loc_name);
     }
 
-    pub fn hash(_: @This(), str: []const u8) u64 {
-        const hash_fn = std.hash.Wyhash.hash;
-        return hash_fn(0, str);
+    pub fn hash(_: @This(), key: Key) u64 {
+        return key.hash;
     }
 };
-const HashMap = std.HashMap([]const u8, LocationInfo, Context, 80.0);
+const Key = struct { loc_name: []const u8, hash: u64 };
+const HashMap = std.HashMap(Key, LocationInfo, Context, 80.0);
 
 pub fn main(init: std.process.Init) !void {
     const alloc = init.arena.allocator();
@@ -82,7 +82,7 @@ pub fn main(init: std.process.Init) !void {
     var entries_iter = entries.iterator();
 
     while (entries_iter.next()) |entry| {
-        try sorted.append(alloc, .{ entry.key_ptr.*, entry.value_ptr.* });
+        try sorted.append(alloc, .{ entry.key_ptr.loc_name, entry.value_ptr.* });
     }
 
     std.mem.sort(Entry, sorted.items, {}, sortEntries);
@@ -117,10 +117,12 @@ fn calculateChunk(line: []const u8, entries: *HashMap) Io.Cancelable!void {
         const newline = std.mem.findScalarPos(u8, line, semicolon, '\n') orelse break;
         const place_name = line[at..semicolon];
         const temp = parseFloat(line[semicolon + 1 .. newline]);
+        const hash = std.hash.Wyhash.hash(0, place_name);
+        const key: Key = .{ .loc_name = place_name, .hash = hash };
 
         at = newline + 1;
-        const entry = entries.getPtr(place_name) orelse {
-            entries.put(place_name, .{
+        const entry = entries.getPtr(key) orelse {
+            entries.put(key, .{
                 .max = temp,
                 .min = temp,
                 .total = temp,
